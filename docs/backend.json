@@ -1,0 +1,46 @@
+
+{
+  "entities": {
+    "SoundPreset": {
+      "title": "Sound Preset",
+      "description": "A saved configuration for the AY-3-8910 sound chip emulator.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the preset."
+        },
+        "volume": {
+          "type": "number",
+          "description": "The volume level (0-15)."
+        },
+        "noise": {
+          "type": "number",
+          "description": "The noise period value (0-31)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the preset was created."
+        }
+      },
+      "required": [
+        "name",
+        "volume",
+        "noise",
+        "createdAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "google.com"
+    ]
+  },
+  "firestore": {
+    "/soundPresets/{presetId}": {
+      "schema": "SoundPreset",
+      "description": "Collection of community-shared sound presets."
+    }
+  }
+}

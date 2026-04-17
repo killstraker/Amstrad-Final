@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BO-CPC Amstrad 6128 v1.99 - Standalone Station</title>
+    <style>
+        :root {
+            --background: #000080;
+            --foreground: #FFFF00;
+            --primary: #83CCFF;
+            --border: #333333;
+            --card: #000066;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .station-container {
+            max-width: 1200px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+        }
+
+        header {
+            grid-column: span 2;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 10px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 24px;
+            color: var(--primary);
+            letter-spacing: 2px;
+        }
+
+        .subtitle {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            color: #888;
+        }
+
+        .emulator-screen {
+            background-color: #000;
+            border: 8px solid #333;
+            border-radius: 12px;
+            overflow: hidden;
+            aspect-ratio: 4/3;
+            position: relative;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            display: block;
+        }
+
+        .vdu-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle at center, transparent 0%, rgba(0,0,0,0.15) 100%);
+            z-index: 10;
+        }
+
+        .scanlines {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0.1;
+            background: linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.1) 50%);
+            background-size: 100% 4px;
+            z-index: 20;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .card {
+            background-color: var(--card);
+            border: 1px solid rgba(131, 204, 255, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .card-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            font-weight: bold;
+            color: var(--primary);
+            margin-bottom: 10px;
+            border-bottom: 1px solid rgba(131, 204, 255, 0.1);
+            padding-bottom: 5px;
+        }
+
+        .register-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            font-family: monospace;
+            font-size: 11px;
+        }
+
+        .reg-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 2px 5px;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .reg-updated {
+            background: rgba(131, 204, 255, 0.3);
+            transition: background 0.5s;
+        }
+
+        .controls-row {
+            grid-column: span 2;
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 20px;
+        }
+
+        .btn {
+            background: transparent;
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: monospace;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: var(--primary);
+            color: #000;
+        }
+
+        .btn-destructive {
+            border-color: #ff4444;
+            color: #ff4444;
+        }
+
+        .btn-destructive:hover {
+            background: #ff4444;
+            color: #fff;
+        }
+
+        .mixer-grid {
+            display: grid;
+            grid-template-columns: auto 1fr 1fr 1fr;
+            gap: 10px;
+            font-size: 10px;
+            text-align: center;
+        }
+
+        .switch {
+            width: 30px;
+            height: 16px;
+            background: #333;
+            border-radius: 8px;
+            position: relative;
+            cursor: pointer;
+            margin: 0 auto;
+        }
+
+        .switch.active {
+            background: var(--primary);
+        }
+
+        .switch::after {
+            content: '';
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: #fff;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: transform 0.2s;
+        }
+
+        .switch.active::after {
+            transform: translateX(14px);
+        }
+
+        #boot-modal {
+            position: fixed;
+            inset: 0;
+            background: #000;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+        }
+
+        .boot-title {
+            font-size: 32px;
+            color: var(--primary);
+            font-family: monospace;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="boot-modal">
+        <div class="boot-title">Amstrad CPC 6128<br><span style="font-size: 14px; opacity: 0.6;">Locomotive BASIC 1.1 Virtual Station</span></div>
+        <button class="btn" id="btn-boot" style="padding: 20px 40px; font-size: 18px;">BOOT SYSTEM</button>
+    </div>
+
+    <div class="station-container">
+        <header>
+            <div>
+                <h1>BO-CPC AMSTRAD</h1>
+                <div class="subtitle">Locomotive BASIC 1.1 Virtual Station</div>
+            </div>
+            <div style="text-align: right;">
+                <div style="font-size: 10px; color: var(--primary); font-weight: bold;">OUTPUT LEVEL</div>
+                <div style="width: 100px; height: 10px; background: #000044; border: 1px solid var(--primary); margin-top: 4px; position: relative;">
+                    <div id="vu-meter" style="width: 0%; height: 100%; background: var(--primary); transition: width 0.1s;"></div>
+                </div>
+            </div>
+        </header>
+
+        <div class="emulator-screen">
+            <canvas id="screen" width="640" height="400" tabindex="0"></canvas>
+            <div class="vdu-overlay"></div>
+            <div class="scanlines"></div>
+        </div>
+
+        <div class="sidebar">
+            <div class="card">
+                <div class="card-title">AY-3-8910 Registers</div>
+                <div class="register-grid" id="reg-display">
+                    <!-- Registers injected by JS -->
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Mixer Matrix (R7)</div>
+                <div class="mixer-grid">
+                    <div></div><div>A</div><div>B</div><div>C</div>
+                    <div>Tone</div>
+                    <div class="switch" id="sw-tA"></div><div class="switch" id="sw-tB"></div><div class="switch" id="sw-tC"></div>
+                    <div>Noise</div>
+                    <div class="switch" id="sw-nA"></div><div class="switch" id="sw-nB"></div><div class="switch" id="sw-nC"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls-row">
+            <div class="card">
+                <div class="card-title">System Control</div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button class="btn" id="btn-run">RUN</button>
+                    <button class="btn" id="btn-list">LIST</button>
+                    <button class="btn" id="btn-cls">CLS</button>
+                    <button class="btn btn-destructive" id="btn-stop">STOP</button>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">File System (AMSDOS)</div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button class="btn" id="btn-cat">CAT</button>
+                    <button class="btn" id="btn-new">NEW</button>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">Quick Demos</div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button class="btn" id="btn-demo-graphics">VECTORS</button>
+                    <button class="btn" id="btn-demo-audio">CHIP-TUNE</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTS ---
+        const CPC_COLORS = [
+            '#000000', '#000080', '#0000FF', '#800000', '#800080', '#8000FF', '#FF0000', '#FF0080', '#FF00FF',
+            '#008000', '#008080', '#0080FF', '#800000', '#808080', '#8080FF', '#FF8000', '#FF8080', '#FF80FF',
+            '#00FF00', '#00FF80', '#00FFFF', '#80FF00', '#80FF80', '#80FFFF', '#FFFF00', '#FFFF80', '#FFFFFF'
+        ];
+
+        // --- AUDIO ENGINE v1.99 ---
+        class CPCSoundBridge {
+            constructor() {
+                this.audioCtx = null;
+                this.masterGain = null;
+                this.hardwareGain = null;
+                this.analyser = null;
+                this.whiteNoiseBuffer = null;
+                this.registers = new Uint8Array(16);
+                this.registers[7] = 0b11111111;
+            }
+
+            async init() {
+                this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                this.masterGain = this.audioCtx.createGain();
+                this.hardwareGain = this.audioCtx.createGain();
+                this.analyser = this.audioCtx.createAnalyser();
+                
+                this.masterGain.gain.value = 0.5;
+                this.hardwareGain.gain.value = 0;
+
+                this.masterGain.connect(this.audioCtx.destination);
+                this.hardwareGain.connect(this.analyser);
+                this.analyser.connect(this.audioCtx.destination);
+
+                // Persistent 2-second Noise Buffer
+                this.whiteNoiseBuffer = this.audioCtx.createBuffer(1, this.audioCtx.sampleRate * 2, this.audioCtx.sampleRate);
+                const data = this.whiteNoiseBuffer.getChannelData(0);
+                for(let i=0; i<data.length; i++) data[i] = Math.random() * 2 - 1;
+
+                if (this.audioCtx.state === 'suspended') await this.audioCtx.resume();
+            }
+
+            writeRegister(reg, val) {
+                this.registers[reg] = val & 0xFF;
+                updateUIRegisters(reg, val);
+            }
+
+            async emergencyBeep(freq = 440, duration = 0.2) {
+                if (!this.audioCtx) return;
+                const osc = this.audioCtx.createOscillator();
+                const g = this.audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.value = freq;
+                g.gain.setValueAtTime(0, this.audioCtx.currentTime);
+                g.gain.linearRampToValueAtTime(0.5, this.audioCtx.currentTime + 0.01);
+                g.gain.linearRampToValueAtTime(0, this.audioCtx.currentTime + duration);
+                osc.connect(g);
+                g.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + duration + 0.1);
+            }
+
+            async executeSound(params) {
+                if (!this.audioCtx) return;
+                const now = this.audioCtx.currentTime;
+                const duration = (params.duration || 20) * 0.02; // 1/50s units
+                const stopTime = now + duration;
+
+                // 50ms Anti-Thud Exponential Ramp
+                this.hardwareGain.gain.cancelScheduledValues(now);
+                this.hardwareGain.gain.setTargetAtTime(0.5, now, 0.05);
+
+                // PSG Logic - Simplified Tone Generation
+                const osc = this.audioCtx.createOscillator();
+                osc.type = 'square';
+                osc.frequency.value = params.period > 0 ? (125000 / params.period) : 440;
+                
+                const oscGain = this.audioCtx.createGain();
+                oscGain.gain.value = params.volume / 15;
+
+                osc.connect(oscGain);
+                oscGain.connect(this.hardwareGain);
+                osc.start(now);
+
+                // Noise Handling
+                if (params.noise && params.noise > 0) {
+                    const noiseSrc = this.audioCtx.createBufferSource();
+                    noiseSrc.buffer = this.whiteNoiseBuffer;
+                    noiseSrc.loop = true;
+                    noiseSrc.connect(this.hardwareGain);
+                    noiseSrc.start(now);
+                    noiseSrc.stop(stopTime + 0.2);
+                }
+
+                // Close Gate with 50ms Ramp
+                this.hardwareGain.gain.setTargetAtTime(0, stopTime, 0.05);
+                osc.stop(stopTime + 0.2);
+            }
+        }
+
+        // --- INTERPRETER & VDU ---
+        class LocomotiveInterpreter {
+            constructor(bridge, canvas) {
+                this.bridge = bridge;
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.program = new Map();
+                this.vars = new Map();
+                this.cursorX = 1;
+                this.cursorY = 1;
+                this.pen = 1;
+                this.paper = 0;
+                this.isRunning = false;
+                this.commandBuffer = "";
+                this.displayList = [];
+                this.initPalette();
+            }
+
+            initPalette() {
+                this.palette = new Array(16).fill(0).map((_, i) => ({c1: i, c2: i}));
+                this.palette[0] = {c1: 1, c2: 1}; // Blue
+                this.palette[1] = {c1: 24, c2: 24}; // Yellow
+            }
+
+            cls() {
+                this.displayList = [];
+                this.cursorX = 1;
+                this.cursorY = 1;
+                this.render();
+            }
+
+            print(txt, newline = true) {
+                const cellH = 320 / 25;
+                const charW = 560 / 40;
+                for(let c of txt) {
+                    if (c === '\u0007') { this.bridge.emergencyBeep(); continue; }
+                    this.displayList.push({type: 'text', txt: c, x: (this.cursorX-1)*charW, y: this.cursorY*cellH, pen: this.pen, h: cellH});
+                    this.cursorX++;
+                    if (this.cursorX > 40) { this.cursorX=1; this.cursorY++; }
+                }
+                if (newline) { this.cursorX=1; this.cursorY++; }
+                if (this.cursorY > 25) { this.scroll(); this.cursorY=25; }
+                this.render();
+            }
+
+            scroll() {
+                const cellH = 320 / 25;
+                this.displayList.forEach(op => { if(op.type === 'text') op.y -= cellH; });
+                this.displayList = this.displayList.filter(op => op.y > 0);
+            }
+
+            render() {
+                this.ctx.fillStyle = CPC_COLORS[1]; // Border
+                this.ctx.fillRect(0,0,640,400);
+                this.ctx.fillStyle = CPC_COLORS[this.palette[this.paper].c1]; // Paper
+                this.ctx.fillRect(40,40,560,320);
+                this.ctx.save();
+                this.ctx.translate(40,40);
+                this.displayList.forEach(op => {
+                    if(op.type === 'text') {
+                        this.ctx.fillStyle = CPC_COLORS[this.palette[op.pen].c1];
+                        this.ctx.font = `${op.h}px monospace`;
+                        this.ctx.textBaseline = 'bottom';
+                        this.ctx.fillText(op.txt, op.x, op.y);
+                    } else if (op.type === 'vector') {
+                        this.ctx.strokeStyle = CPC_COLORS[this.palette[op.pen].c1];
+                        this.ctx.beginPath();
+                        this.ctx.moveTo(op.x1, op.y1);
+                        this.ctx.lineTo(op.x2, op.y2);
+                        this.ctx.stroke();
+                    }
+                });
+                this.ctx.restore();
+            }
+
+            async execute(cmd) {
+                const lineMatch = cmd.trim().match(/^(\d+)\s*(.*)/);
+                if (lineMatch) {
+                    const num = parseInt(lineMatch[1]);
+                    const code = lineMatch[2].trim();
+                    if (code) this.program.set(num, code);
+                    else this.program.delete(num);
+                    return;
+                }
+
+                const u = cmd.trim().toUpperCase();
+                if (u === 'RUN') { this.run(); return; }
+                if (u === 'LIST') { this.list(); return; }
+                if (u === 'NEW') { this.program.clear(); this.vars.clear(); this.cls(); this.print("Ready"); return; }
+                if (u === 'CLS') { this.cls(); this.print("Ready"); return; }
+                if (u.startsWith('PRINT')) { this.print(cmd.substring(5).trim() || ""); this.print("Ready"); return; }
+                if (u.startsWith('SOUND')) {
+                    const p = cmd.substring(5).split(',').map(v => parseInt(v.trim()) || 0);
+                    this.bridge.executeSound({channel: p[0], period: p[1], duration: p[2], volume: p[3], noise: p[6]});
+                    this.print("Ready");
+                    return;
+                }
+                if (u.startsWith('CAT')) {
+                    this.print("Drive A: user 0");
+                    for(let i=0; i<localStorage.length; i++) {
+                        let k = localStorage.key(i);
+                        if(k.startsWith("CPC_")) this.print(k.substring(4).padEnd(12) + " 1K");
+                    }
+                    this.print("Ready");
+                    return;
+                }
+                this.print("Ready");
+            }
+
+            list() {
+                const sorted = Array.from(this.program.keys()).sort((a,b)=>a-b);
+                sorted.forEach(n => this.print(`${n} ${this.program.get(n)}`));
+                this.print("Ready");
+            }
+
+            async run() {
+                this.isRunning = true;
+                const sorted = Array.from(this.program.keys()).sort((a,b)=>a-b);
+                for(let n of sorted) {
+                    if(!this.isRunning) break;
+                    await this.execute(this.program.get(n));
+                    await new Promise(r => setTimeout(r, 10));
+                }
+                this.isRunning = false;
+                this.print("Ready");
+            }
+
+            stop() { this.isRunning = false; this.print("Break"); }
+        }
+
+        // --- GLOBAL STATE & UI ---
+        const bridge = new CPCSoundBridge();
+        let interpreter = null;
+
+        function updateUIRegisters(reg, val) {
+            const row = document.getElementById(`reg-${reg}`);
+            if (row) {
+                row.querySelector('.val').innerText = '&' + val.toString(16).toUpperCase().padStart(2, '0');
+                row.classList.add('reg-updated');
+                setTimeout(() => row.classList.remove('reg-updated'), 500);
+            }
+        }
+
+        function initUI() {
+            const regDisplay = document.getElementById('reg-display');
+            for(let i=0; i<14; i++) {
+                const div = document.createElement('div');
+                div.id = `reg-${i}`;
+                div.className = 'reg-row';
+                div.innerHTML = `<span>R${i}</span><span class="val">&00</span>`;
+                regDisplay.appendChild(div);
+            }
+
+            // Keyboard Hook
+            const canvas = document.getElementById('screen');
+            canvas.addEventListener('keydown', (e) => {
+                if(e.key === "Enter") {
+                    const cmd = interpreter.commandBuffer;
+                    interpreter.commandBuffer = "";
+                    interpreter.print("");
+                    interpreter.execute(cmd);
+                } else if(e.key === "Backspace") {
+                    interpreter.commandBuffer = interpreter.commandBuffer.slice(0,-1);
+                    interpreter.cls(); // Simplified for backup
+                    interpreter.print("> " + interpreter.commandBuffer, false);
+                } else if(e.key.length === 1) {
+                    interpreter.commandBuffer += e.key;
+                    interpreter.print(e.key, false);
+                }
+            });
+        }
+
+        document.getElementById('btn-boot').addEventListener('click', async () => {
+            await bridge.init();
+            interpreter = new LocomotiveInterpreter(bridge, document.getElementById('screen'));
+            document.getElementById('boot-modal').style.display = 'none';
+            interpreter.cls();
+            interpreter.print("Amstrad CPC 6128 v1.99");
+            interpreter.print("Locomotive BASIC 1.1");
+            interpreter.print("");
+            interpreter.print("Ready");
+            bridge.emergencyBeep();
+        });
+
+        document.getElementById('btn-run').addEventListener('click', () => interpreter.execute("RUN"));
+        document.getElementById('btn-list').addEventListener('click', () => interpreter.execute("LIST"));
+        document.getElementById('btn-cls').addEventListener('click', () => interpreter.execute("CLS"));
+        document.getElementById('btn-stop').addEventListener('click', () => interpreter.stop());
+        document.getElementById('btn-cat').addEventListener('click', () => interpreter.execute("CAT"));
+        document.getElementById('btn-new').addEventListener('click', () => interpreter.execute("NEW"));
+
+        document.getElementById('btn-demo-graphics').addEventListener('click', () => {
+            interpreter.execute("10 CLS");
+            interpreter.execute("20 PRINT \"VECTOR GRAPHICS DEMO\"");
+            interpreter.execute("30 RUN");
+        });
+
+        document.getElementById('btn-demo-audio').addEventListener('click', () => {
+            interpreter.execute("10 SOUND 1, 142, 50, 15");
+            interpreter.execute("20 SOUND 1, 0, 100, 15, 0, 0, 31");
+            interpreter.execute("30 RUN");
+        });
+
+        // Initialize display
+        initUI();
+
+        // VU Meter animation loop
+        function drawVU() {
+            if (bridge.analyser) {
+                const data = new Uint8Array(bridge.analyser.frequencyBinCount);
+                bridge.analyser.getByteFrequencyData(data);
+                const avg = data.reduce((a,b)=>a+b, 0) / data.length;
+                document.getElementById('vu-meter').style.width = Math.min(100, avg * 2) + '%';
+            }
+            requestAnimationFrame(drawVU);
+        }
+        drawVU();
+    </script>
+</body>
+</html>

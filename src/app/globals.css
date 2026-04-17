@@ -1,0 +1,129 @@
+@import url('https://fonts.googleapis.com/css2?family=VT323&family=Orbitron:wght@400;700&family=Inter:wght@400;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 10% 4%;
+    --foreground: 0 0% 100%;
+
+    --card: 240 10% 7%;
+    --card-foreground: 0 0% 100%;
+
+    --primary: 190 100% 50%;
+    --primary-foreground: 240 10% 4%;
+
+    --accent: 45 100% 50%;
+    --accent-foreground: 240 10% 4%;
+
+    --border: 240 5% 15%;
+    --radius: 0.75rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+@layer components {
+  /* CRT Effects */
+  .crt-bezel {
+    position: relative;
+    border: 16px solid #222;
+    border-radius: 40px;
+    box-shadow: 
+      inset 0 0 100px rgba(0,0,0,0.5),
+      0 20px 50px rgba(0,0,0,0.8);
+    overflow: hidden;
+  }
+
+  .crt-screen {
+    position: relative;
+    overflow: hidden;
+    background: #000088;
+  }
+
+  .crt-screen::before {
+    content: " ";
+    display: block;
+    position: absolute;
+    top: 0; left: 0; bottom: 0; right: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.15) 50%), 
+                linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+    z-index: 10;
+    background-size: 100% 3px, 3px 100%;
+    pointer-events: none;
+  }
+
+  .crt-screen::after {
+    content: " ";
+    display: block;
+    position: absolute;
+    top: 0; left: 0; bottom: 0; right: 0;
+    background: rgba(18, 16, 16, 0.1);
+    opacity: 0;
+    z-index: 10;
+    pointer-events: none;
+    animation: flicker 0.12s infinite;
+  }
+
+  @keyframes flicker {
+    0% { opacity: 0.27861; }
+    5% { opacity: 0.34769; }
+    10% { opacity: 0.23604; }
+    15% { opacity: 0.90626; }
+    20% { opacity: 0.18128; }
+    25% { opacity: 0.83891; }
+    30% { opacity: 0.65583; }
+    35% { opacity: 0.57807; }
+    40% { opacity: 0.26593; }
+    45% { opacity: 0.84695; }
+    50% { opacity: 0.96019; }
+    55% { opacity: 0.08523; }
+    60% { opacity: 0.71056; }
+    65% { opacity: 0.7344; }
+    70% { opacity: 0.22313; }
+    75% { opacity: 0.11287; }
+    80% { opacity: 0.72103; }
+    85% { opacity: 0.29857; }
+    90% { opacity: 0.35703; }
+    95% { opacity: 0.40883; }
+    100% { opacity: 0.2185; }
+  }
+
+  .crt-vignette {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at center, transparent 40%, rgba(0,0,0,0.4) 100%);
+    pointer-events: none;
+    z-index: 11;
+  }
+
+  .font-retro {
+    font-family: 'VT323', monospace;
+  }
+
+  .font-headline {
+    font-family: 'Orbitron', sans-serif;
+  }
+
+  /* Piano Colors */
+  .key {
+    @apply flex h-24 w-10 cursor-pointer items-end justify-center rounded-b-md border-2 border-neutral-700 p-2 transition-all duration-75;
+    background-color: #FFFFFF !important;
+    color: #1a1a1a !important;
+  }
+  .key.sharp {
+    @apply absolute -top-1 h-14 w-8 border-2 border-black text-[10px] right-[-1rem];
+    background-color: #000000 !important;
+    z-index: 20;
+  }
+}
+
